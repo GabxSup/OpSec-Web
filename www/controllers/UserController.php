@@ -79,7 +79,7 @@ class UserController extends BaseController
 
         // Input Validation
         $name = trim($_POST['name'] ?? '');
-        $email = filter_var($_POST['email'] ?? '', FILTER_VALIDATE_EMAIL);
+        $email = filter_var(trim($_POST['email'] ?? ''), FILTER_VALIDATE_EMAIL);
         $password = $_POST['password'] ?? '';
 
         if (empty($name) || mb_strlen($name) > 100) {

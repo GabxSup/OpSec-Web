@@ -199,7 +199,7 @@ class TestLogger
         $stmt = $this->db->prepare("
             SELECT * FROM activity_logs 
             WHERE user_id = :user_id 
-            ORDER BY created_at DESC 
+            ORDER BY created_at DESC, id DESC
             LIMIT 20
         ");
         $stmt->execute(['user_id' => $userId]);

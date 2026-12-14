@@ -62,6 +62,8 @@ class User
             return false;
         }
 
+        $data['email'] = trim($data['email']);
+
         // Validar formato de email
         if (!filter_var($data['email'], FILTER_VALIDATE_EMAIL)) {
             return false;

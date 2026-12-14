@@ -359,6 +359,8 @@ final class UserModelTest extends DatabaseTestCase
             return false;
         }
 
+        $data['email'] = trim($data['email']);
+
         if (!filter_var($data['email'], FILTER_VALIDATE_EMAIL)) {
             return false;
         }
