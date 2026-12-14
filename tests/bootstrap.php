@@ -41,6 +41,7 @@ $pdo->exec("
         email VARCHAR(150) NOT NULL UNIQUE,
         password VARCHAR(255) NOT NULL,
         google_id VARCHAR(255) NULL,
+        apple_id VARCHAR(255) NULL,
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
         updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
     )
@@ -199,7 +200,7 @@ class TestLogger
         $stmt = $this->db->prepare("
             SELECT * FROM activity_logs 
             WHERE user_id = :user_id 
-            ORDER BY created_at DESC 
+            ORDER BY created_at DESC, id DESC
             LIMIT 20
         ");
         $stmt->execute(['user_id' => $userId]);

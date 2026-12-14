@@ -4,6 +4,7 @@ require_once __DIR__ . '/../core/BaseController.php';
 require_once __DIR__ . '/../helpers/csrf.php';
 require_once __DIR__ . '/../core/RateLimiter.php';
 require_once __DIR__ . '/../core/Logger.php';
+require_once __DIR__ . '/../core/AppleIdentityTokenVerifier.php';
 require_once __DIR__ . '/../helpers/Lang.php';
 
 // Set language (basic checking from session or default)
@@ -257,36 +258,33 @@ class AuthController extends BaseController
             $this->redirect('/login');
         }
 
-        // Verify OAuth CSRF state parameter if session maintained
-        if (!empty($_SESSION['oauth_state_apple'])) {
-            if (empty($state) || !hash_equals($_SESSION['oauth_state_apple'], $state)) {
-                unset($_SESSION['oauth_state_apple']);
-                $_SESSION['error'] = 'Invalid OAuth state verification token.';
-                $this->redirect('/login');
-            }
-            unset($_SESSION['oauth_state_apple']);
+        $expectedState = $_SESSION['oauth_state_apple'] ?? null;
+        $expectedNonce = $_SESSION['oauth_nonce_apple'] ?? null;
+        if (
+            !is_string($expectedState)
+            || !is_string($expectedNonce)
+            || $expectedNonce === ''
+            || !is_string($state)
+            || !hash_equals($expectedState, $state)
+        ) {
+            unset($_SESSION['oauth_state_apple'], $_SESSION['oauth_nonce_apple']);
+            $_SESSION['error'] = 'Invalid OAuth state verification token.';
+            $this->redirect('/login');
         }
+        unset($_SESSION['oauth_state_apple'], $_SESSION['oauth_nonce_apple']);
 
-        // Extract and decode claims from the Apple id_token (JWT)
-        $email = null;
-        $appleId = null;
+        $keyResponse = is_string($idToken) ? $this->fetchApplePublicKeys() : null;
+        $claims = $keyResponse !== null
+            ? AppleIdentityTokenVerifier::verify($idToken, (string) getenv('APPLE_CLIENT_ID'), $expectedNonce, $keyResponse)
+            : null;
 
-        if (!empty($idToken)) {
-            $jwtParts = explode('.', $idToken);
-            if (count($jwtParts) >= 2) {
-                $payloadJson = base64_decode(strtr($jwtParts[1], '-_', '+/'));
-                $claims = json_decode($payloadJson, true);
-                if (is_array($claims)) {
-                    $appleId = $claims['sub'] ?? null;
-                    $email = $claims['email'] ?? null;
-                }
-            }
-        }
-
-        if (empty($appleId)) {
+        if ($claims === null) {
             $_SESSION['error'] = 'Failed to verify Apple identity credentials.';
             $this->redirect('/login');
         }
+        $emailVerified = in_array($claims['email_verified'] ?? false, [true, 'true'], true);
+        $email = $emailVerified ? ($claims['email'] ?? null) : null;
+        $appleId = $claims['sub'];
 
         // Parse user name if provided by Apple (only sent on first authorization)
         $userName = 'Apple User';
@@ -338,6 +336,32 @@ class AuthController extends BaseController
 
         (new Logger)->log('login_apple', $_SESSION['user'], $email);
         $this->redirect('/');
+    }
+
+    private function fetchApplePublicKeys(): ?array
+    {
+        $ch = curl_init('https://appleid.apple.com/auth/keys');
+        if ($ch === false) {
+            return null;
+        }
+
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CONNECTTIMEOUT => 3,
+            CURLOPT_TIMEOUT => 5,
+            CURLOPT_SSL_VERIFYPEER => true,
+            CURLOPT_SSL_VERIFYHOST => 2,
+        ]);
+        $response = curl_exec($ch);
+        $status = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+
+        if (!is_string($response) || $status !== 200) {
+            return null;
+        }
+
+        $data = json_decode($response, true);
+        return is_array($data['keys'] ?? null) ? $data['keys'] : null;
     }
 }
 

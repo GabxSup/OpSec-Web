@@ -13,13 +13,14 @@ ini_set('session.use_strict_mode', '1');
 ini_set('session.use_only_cookies', '1');
 
 // Security: Session cookie configuration
+$secureCookie = isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
 session_set_cookie_params([
     'lifetime' => 0,
     'path' => '/',
     'domain' => '',
-    'secure' => isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
+    'secure' => $secureCookie,
     'httponly' => true, // Previene acceso via JS (XSS)
-    'samesite' => 'Lax' // Permite redirecciones de autenticación OAuth (Google/Apple)
+    'samesite' => $secureCookie ? 'None' : 'Lax' // Apple returns its authorization response via cross-site POST.
 ]);
 
 session_start();

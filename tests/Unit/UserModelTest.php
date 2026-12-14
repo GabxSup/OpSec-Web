@@ -355,11 +355,14 @@ final class UserModelTest extends DatabaseTestCase
     private function createUserViaModel(array $data): bool
     {
         // Replicate the exact validation logic from User::create()
-        if (empty($data['name']) || empty($data['email']) || empty($data['password'])) {
+        $name = trim($data['name'] ?? '');
+        $email = trim($data['email'] ?? '');
+
+        if ($name === '' || $email === '' || empty($data['password'])) {
             return false;
         }
 
-        if (!filter_var($data['email'], FILTER_VALIDATE_EMAIL)) {
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
             return false;
         }
 
@@ -369,7 +372,7 @@ final class UserModelTest extends DatabaseTestCase
 
         // Check duplicate
         $stmt = $this->db->prepare("SELECT * FROM users WHERE email = :email LIMIT 1");
-        $stmt->execute(['email' => $data['email']]);
+        $stmt->execute(['email' => $email]);
         if ($stmt->fetch()) {
             return false;
         }
@@ -383,8 +386,8 @@ final class UserModelTest extends DatabaseTestCase
                 VALUES (:name, :email, :password, :google_id)
             ");
             return $stmt->execute([
-                'name'      => trim($data['name']),
-                'email'     => trim($data['email']),
+                'name'      => $name,
+                'email'     => $email,
                 'password'  => $hashedPassword,
                 'google_id' => $data['google_id'],
             ]);
@@ -394,8 +397,8 @@ final class UserModelTest extends DatabaseTestCase
                 VALUES (:name, :email, :password)
             ");
             return $stmt->execute([
-                'name'     => trim($data['name']),
-                'email'    => trim($data['email']),
+                'name'     => $name,
+                'email'    => $email,
                 'password' => $hashedPassword,
             ]);
         }

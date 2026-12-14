@@ -2,7 +2,10 @@ ARG PHP_VERSION=8.3.36
 FROM php:${PHP_VERSION}-cli
 
 # Install PDO SQLite for testing (no MySQL needed)
-RUN docker-php-ext-install pdo pdo_sqlite
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libsqlite3-dev unzip \
+    && docker-php-ext-install pdo pdo_sqlite \
+    && rm -rf /var/lib/apt/lists/*
 
 # Install Composer
 COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
@@ -11,10 +14,12 @@ WORKDIR /app
 
 # Copy composer files first for better caching
 COPY composer.json ./
-RUN composer install --no-interaction --prefer-dist
+RUN composer install --no-interaction --prefer-dist --no-autoloader
 
 # Copy the rest of the project
 COPY . .
+
+RUN composer dump-autoload --no-interaction
 
 # Default command: run all tests
 CMD ["vendor/bin/phpunit", "--colors=always"]

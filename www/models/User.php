@@ -57,13 +57,16 @@ class User
 
     public function create(array $data): bool
     {
+        $name = trim($data['name'] ?? '');
+        $email = trim($data['email'] ?? '');
+
         // Basic validations
-        if (empty($data['name']) || empty($data['email']) || empty($data['password'])) {
+        if ($name === '' || $email === '' || empty($data['password'])) {
             return false;
         }
 
         // Validar formato de email
-        if (!filter_var($data['email'], FILTER_VALIDATE_EMAIL)) {
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
             return false;
         }
 
@@ -73,7 +76,7 @@ class User
         }
 
         // Avoid duplicates
-        if ($this->findByEmail($data['email'])) {
+        if ($this->findByEmail($email)) {
             return false;
         }
 
@@ -98,8 +101,8 @@ class User
             VALUES (:name, :email, :password, :google_id, :apple_id)
         ");
         return $stmt->execute([
-            'name' => trim($data['name']),
-            'email' => trim($data['email']),
+            'name' => $name,
+            'email' => $email,
             'password' => $hashedPassword,
             'google_id' => $googleId,
             'apple_id' => $appleId,
